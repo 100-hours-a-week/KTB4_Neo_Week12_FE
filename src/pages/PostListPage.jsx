@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import {Link, useLocation, useNavigate, useSearchParams} from "react-router-dom";
 import { getPosts } from "../api/postApi";
 import Header from "../components/common/Header";
 import Pagination from "../components/posts/Pagination";
@@ -8,6 +8,33 @@ import PostCard from "../components/posts/PostCard";
 const PAGE_SIZE = 10;
 
 export default function PostListPage() {
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  const [navigationMessage] = useState(
+      () => location.state?.message || "",
+  );
+
+  useEffect(() => {
+      if(!location.state?.message) return;
+
+      navigate(
+          {
+              pathname: location.pathname,
+              search: location.search,
+          },
+          {
+              replace: true,
+              state: null,
+          },
+      );
+  }, [
+      location.pathname,
+      location.search,
+      location.state,
+      navigate,
+  ]);
+
   const [searchParams, setSearchParams] = useSearchParams();
   const pageParam = searchParams.get("page");
   const page = pageParam === null ? 0 : pageParam;
@@ -74,6 +101,11 @@ export default function PostListPage() {
     <>
       <Header />
       <main className="page-main posts-main">
+        {navigationMessage && (
+            <p className="helper-text" role="status">
+                * {navigationMessage}
+            </p>
+        )}
         <section className="posts-hero">
           <p className="posts-hero-kicker">오늘의 커리어 이야기</p>
           <p className="posts-hero-text">

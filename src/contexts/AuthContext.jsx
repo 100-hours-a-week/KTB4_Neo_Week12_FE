@@ -14,6 +14,7 @@ import {
   getAccessToken,
   getLoginUserId,
   saveAuth,
+  setAccessTokenRefreshHandler,
   setUnauthorizedHandler,
 } from "../api/client";
 import { getUser } from "../api/userApi";
@@ -69,6 +70,21 @@ export function AuthProvider({ children }) {
     setUnauthorizedHandler(handleUnauthorized);
     return () => setUnauthorizedHandler(null);
   }, [handleUnauthorized]);
+
+  useEffect(() => {
+    function handleAccessTokenRefresh(accessToken) {
+      setAuth((current) => ({
+        ...current,
+        accessToken,
+      }));
+    }
+
+    setAccessTokenRefreshHandler(handleAccessTokenRefresh);
+
+    return () => {
+      setAccessTokenRefreshHandler(null);
+    };
+  }, []);
 
   useEffect(() => {
     if (!auth.accessToken || !auth.userId) {

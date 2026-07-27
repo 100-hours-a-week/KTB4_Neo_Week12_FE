@@ -7,6 +7,11 @@ const LEGACY_USER_ID_KEY = "loginUserId";
 
 let unauthorizedHandler = null;
 let refreshPromise = null;
+let accessTokenRefreshHandler = null;
+
+export function setAccessTokenRefreshHandler(handler) {
+  accessTokenRefreshHandler = handler;
+}
 
 export function setUnauthorizedHandler(handler) {
   unauthorizedHandler = handler;
@@ -60,6 +65,9 @@ async function refreshAccessToken() {
           result?.data?.accessToken || result?.accessToken;
         if (!accessToken) throw new Error("access_token_missing");
         localStorage.setItem(ACCESS_TOKEN_KEY, accessToken);
+
+        accessTokenRefreshHandler?.(accessToken);
+
         return accessToken;
       })
       .finally(() => {

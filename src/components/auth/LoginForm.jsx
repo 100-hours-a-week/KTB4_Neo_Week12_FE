@@ -3,11 +3,12 @@ import { Link } from "react-router-dom";
 import FormField from "../form/FormField";
 import { emailError, passwordError } from "../../utils/validation";
 
-export default function LoginForm({ onSubmit }) {
+export default function LoginForm({ onSubmit, navigationMessage="", }) {
   const [form, setForm] = useState({ email: "", password: "" });
   const [touched, setTouched] = useState(false);
   const [serverError, setServerError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [notice, setNotice] = useState(navigationMessage);
   const submitPendingRef = useRef(false);
   const mountedRef = useRef(false);
 
@@ -32,6 +33,7 @@ export default function LoginForm({ onSubmit }) {
       [event.target.name]: event.target.value,
     }));
     setServerError("");
+    setNotice("");
   }
 
   async function submit(event) {
@@ -87,7 +89,7 @@ export default function LoginForm({ onSubmit }) {
         />
       </FormField>
       <p className="helper-text" aria-live="polite">
-        {touched ? error || "* helper text" : "* helper text"}
+        {touched ? error || notice || "* helper text" : notice || "* helper text"}
       </p>
       <button
         className="primary-button full-width-button"

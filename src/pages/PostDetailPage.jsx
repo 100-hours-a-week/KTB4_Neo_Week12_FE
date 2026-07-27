@@ -82,7 +82,7 @@ export default function PostDetailPage() {
 
   useEffect(() => {
     if (!/^\d+$/.test(postId)) {
-      navigate("/posts", { replace: true });
+      navigate("/posts", { replace: true, state: {message: "게시글을 찾을 수 없습니다.",}, });
       return undefined;
     }
 

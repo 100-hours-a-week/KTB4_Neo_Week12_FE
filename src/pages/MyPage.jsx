@@ -38,13 +38,15 @@ export default function MyPage() {
   const closeToast = useCallback(() => setToast(null), []);
 
   async function submit(profile) {
-    setIsUpdateComplete(false);
     await updateUser(userId, profile);
+
     const updatedUser = await refreshCurrentUser();
     if (!mountedRef.current) return;
+
     setUser(updatedUser);
     setError("");
     setToast({ message: "회원 정보가 수정되었습니다." });
+
     setIsUpdateComplete(true);
   }
 
