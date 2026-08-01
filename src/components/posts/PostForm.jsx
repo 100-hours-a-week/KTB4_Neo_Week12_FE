@@ -7,14 +7,27 @@ export default function PostForm({
   title,
   submitLabel,
   onSubmit,
+  resetKey,
+  onContentChange,
+  onUploadStateChange,
+  onSaveDraft,
+  onDeleteDraft,
+  draftStatus,
+  isDraftSaving = false,
+  isDraftDeleting = false,
+  isPublishing = false,
 }) {
   const [form, setForm] = useState(initialValues);
+  const formRef = useRef(initialValues);
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const previewUrlRef = useRef("");
   const uploadIdRef = useRef(0);
   const submitPendingRef = useRef(false);
   const mountedRef = useRef(false);
+  const resetValuesRef = useRef(initialValues);
+  resetValuesRef.current = initialValues;
+  formRef.current = form;
 
   useEffect(() => {
     mountedRef.current = true;
@@ -27,12 +40,31 @@ export default function PostForm({
     };
   }, []);
 
+  useEffect(() => {
+    if (resetKey === undefined) return;
+    uploadIdRef.current += 1;
+    if (previewUrlRef.current) {
+      URL.revokeObjectURL(previewUrlRef.current);
+      previewUrlRef.current = "";
+    }
+    formRef.current = resetValuesRef.current;
+    setForm(resetValuesRef.current);
+    setError("");
+  }, [resetKey]);
+
   function change(event) {
     const { name, value } = event.target;
-    setForm((current) => ({
-      ...current,
+    const next = {
+      ...formRef.current,
       [name]: name === "title" ? value.slice(0, 26) : value,
-    }));
+    };
+    formRef.current = next;
+    setForm(next);
+    onContentChange?.({
+      title: next.title,
+      postBody: next.postBody,
+      postImage: next.postImage,
+    });
     setError("");
   }
 
@@ -42,7 +74,14 @@ export default function PostForm({
       setError("* 제목, 내용을 모두 작성해주세요.");
       return;
     }
-    if (form.isUploading || submitPendingRef.current) return;
+    if (
+      form.isUploading ||
+      submitPendingRef.current ||
+      isDraftDeleting ||
+      isPublishing
+    ) {
+      return;
+    }
 
     submitPendingRef.current = true;
     setIsSubmitting(true);
@@ -64,7 +103,36 @@ export default function PostForm({
 
   return (
     <form className="post-form" noValidate onSubmit={submit}>
-      <h2 className="page-title">{title}</h2>
+      <div className="post-form-title-row">
+        <h2 className="page-title">{title}</h2>
+        {onSaveDraft && (
+          <div className="draft-title-actions">
+            {onDeleteDraft && (
+              <button
+                className="draft-delete-button"
+                type="button"
+                disabled={isDraftDeleting || isPublishing}
+                onClick={onDeleteDraft}
+              >
+                임시글 삭제
+              </button>
+            )}
+            <button
+              className="draft-save-button"
+              type="button"
+              disabled={
+                form.isUploading ||
+                isDraftSaving ||
+                isDraftDeleting ||
+                isPublishing
+              }
+              onClick={onSaveDraft}
+            >
+              {isDraftSaving ? "저장 중..." : "임시 저장"}
+            </button>
+          </div>
+        )}
+      </div>
       <FormField
         className="line-field"
         label="제목*"
@@ -77,6 +145,7 @@ export default function PostForm({
           maxLength={26}
           placeholder="제목을 입력해주세요. (최대 26글자)"
           onChange={change}
+          disabled={isPublishing || isDraftDeleting}
         />
       </FormField>
       <FormField
@@ -90,13 +159,19 @@ export default function PostForm({
           value={form.postBody}
           placeholder="내용을 입력해주세요."
           onChange={change}
+          disabled={isPublishing || isDraftDeleting}
         />
       </FormField>
-      <p className="helper-text" aria-live="polite">
-        {error ||
-          (form.imageError ? `* ${form.imageError}` : "") ||
-          (form.isUploading ? "* 이미지를 업로드하는 중입니다." : "* helper text")}
-      </p>
+      <div className="post-form-feedback-row">
+        <p className="helper-text" aria-live="polite">
+          {error ||
+            (form.imageError ? `* ${form.imageError}` : "") ||
+            (form.isUploading
+              ? "* 이미지를 업로드하는 중입니다."
+              : "* helper text")}
+        </p>
+        {draftStatus}
+      </div>
       <ImageUploader
         id="post-image"
         currentImage={form.postImage}
@@ -104,6 +179,30 @@ export default function PostForm({
         fileName={form.fileName}
         isUploading={form.isUploading}
         error={form.imageError}
+        disabled={isPublishing || isDraftDeleting}
+        onRemove={
+          onContentChange && form.postImage
+            ? () => {
+                if (previewUrlRef.current) {
+                  URL.revokeObjectURL(previewUrlRef.current);
+                  previewUrlRef.current = "";
+                }
+                const next = {
+                  ...formRef.current,
+                  postImage: "",
+                  previewUrl: "",
+                  fileName: "",
+                };
+                formRef.current = next;
+                setForm(next);
+                onContentChange({
+                  title: next.title,
+                  postBody: next.postBody,
+                  postImage: "",
+                });
+              }
+            : undefined
+        }
         onSelect={async (file) => {
           if (!file) return;
           const uploadId = uploadIdRef.current + 1;
@@ -113,13 +212,16 @@ export default function PostForm({
           }
           const previewUrl = URL.createObjectURL(file);
           previewUrlRef.current = previewUrl;
-          setForm((current) => ({
-            ...current,
+          const uploadingForm = {
+            ...formRef.current,
             previewUrl,
             fileName: file.name,
             isUploading: true,
             imageError: "",
-          }));
+          };
+          formRef.current = uploadingForm;
+          setForm(uploadingForm);
+          onUploadStateChange?.(true);
           try {
             const imageUrl = await initialValues.upload(file);
             if (
@@ -128,11 +230,22 @@ export default function PostForm({
             ) {
               return;
             }
-            setForm((current) => ({
+            const current = formRef.current;
+            const next = {
               ...current,
               postImage: imageUrl,
               isUploading: false,
-            }));
+            };
+            formRef.current = next;
+            setForm(next);
+            if (current.postImage !== imageUrl) {
+              onContentChange?.({
+                title: next.title,
+                postBody: next.postBody,
+                postImage: imageUrl,
+              });
+            }
+            onUploadStateChange?.(false);
           } catch (uploadError) {
             if (
               !mountedRef.current ||
@@ -142,13 +255,16 @@ export default function PostForm({
             }
             URL.revokeObjectURL(previewUrl);
             previewUrlRef.current = "";
-            setForm((current) => ({
-              ...current,
+            const failedForm = {
+              ...formRef.current,
               previewUrl: "",
               fileName: "",
               isUploading: false,
               imageError: uploadError.message,
-            }));
+            };
+            formRef.current = failedForm;
+            setForm(failedForm);
+            onUploadStateChange?.(false);
           }
         }}
       />
@@ -159,10 +275,12 @@ export default function PostForm({
           !form.title.trim() ||
           !form.postBody.trim() ||
           form.isUploading ||
-          isSubmitting
+          isSubmitting ||
+          isDraftDeleting ||
+          isPublishing
         }
       >
-        {isSubmitting ? "처리 중..." : submitLabel}
+        {isSubmitting || isPublishing ? "처리 중..." : submitLabel}
       </button>
     </form>
   );

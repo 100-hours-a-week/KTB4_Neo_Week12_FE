@@ -9,6 +9,16 @@ let unauthorizedHandler = null;
 let refreshPromise = null;
 let accessTokenRefreshHandler = null;
 
+export class ApiError extends Error {
+  constructor(message, { status = 0, data = null } = {}) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.data = data;
+    this.code = message;
+  }
+}
+
 export function setAccessTokenRefreshHandler(handler) {
   accessTokenRefreshHandler = handler;
 }
@@ -133,7 +143,10 @@ export async function apiRequest(path, options = {}) {
   const result = await readJson(response);
 
   if (!response.ok) {
-    throw new Error(result?.message || errorMessage);
+    throw new ApiError(result?.message || errorMessage, {
+      status: response.status,
+      data: result?.data ?? null,
+    });
   }
 
   return result?.data ?? result;

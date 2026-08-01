@@ -8,6 +8,7 @@ export default function ConfirmModal({
   onConfirm,
   isConfirming = false,
   confirmLabel = "확인",
+  cancelLabel = "취소",
 }) {
   const cancelRef = useRef(null);
   const onCancelRef = useRef(onCancel);
@@ -64,7 +65,7 @@ export default function ConfirmModal({
             disabled={isConfirming}
             onClick={onCancel}
           >
-            취소
+            {cancelLabel}
           </button>
           <button
             className="modal-button confirm-button"

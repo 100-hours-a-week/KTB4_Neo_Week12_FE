@@ -10,6 +10,8 @@ export default function ImageUploader({
   isUploading,
   error,
   onSelect,
+  onRemove,
+  disabled = false,
   variant = "post",
   required = false,
 }) {
@@ -51,7 +53,10 @@ export default function ImageUploader({
     <div className="form-field image-field">
       <label htmlFor={id}>{label}</label>
       <div className="custom-file-row">
-        <label className="custom-file-button" htmlFor={id}>
+        <label
+          className={`custom-file-button ${disabled ? "is-disabled" : ""}`}
+          htmlFor={disabled ? undefined : id}
+        >
           파일 선택
         </label>
         <input
@@ -59,6 +64,7 @@ export default function ImageUploader({
           className="visually-hidden"
           type="file"
           accept="image/*"
+          disabled={disabled}
           onChange={(event) => {
             const file = event.target.files[0];
             event.target.value = "";
@@ -73,6 +79,16 @@ export default function ImageUploader({
             src={imageSource}
             alt="선택한 게시글 이미지 미리보기"
           />
+          {onRemove && (
+            <button
+              className="post-image-remove-button"
+              type="button"
+              disabled={disabled || isUploading}
+              onClick={onRemove}
+            >
+              이미지 삭제
+            </button>
+          )}
         </div>
       )}
       <span className="file-name-text">

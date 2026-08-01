@@ -25,9 +25,6 @@ function writePost(path, method, data, errorMessage) {
   });
 }
 
-export const createPost = (data) =>
-  writePost("/posts", "POST", data, "게시글 생성에 실패했습니다.");
-
 export const updatePost = (postId, data) =>
   writePost(
     `/posts/${postId}`,
