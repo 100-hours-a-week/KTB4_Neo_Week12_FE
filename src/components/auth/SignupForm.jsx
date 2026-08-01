@@ -9,7 +9,10 @@ import {
 } from "../../utils/validation";
 
 export default function SignupForm({ onSubmit }) {
-  const image = useImageUpload("");
+  const image = useImageUpload("", {
+    purpose: "SIGNUP_PROFILE",
+    signup: true,
+  });
   const [form, setForm] = useState({
     email: "",
     password: "",
@@ -82,7 +85,7 @@ export default function SignupForm({ onSubmit }) {
         password: form.password.trim(),
         passwordCheck: form.passwordCheck.trim(),
         nickname: form.nickname.trim(),
-        profileImage: image.imageUrl,
+        profileUploadToken: image.uploadToken,
       });
     } catch (error) {
       if (mountedRef.current) {

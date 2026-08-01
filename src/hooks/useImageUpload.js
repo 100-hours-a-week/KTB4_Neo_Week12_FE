@@ -1,12 +1,16 @@
 import { useEffect, useRef, useState } from "react";
-import { uploadImageFile } from "../api/client";
+import { uploadImageFile } from "../api/uploadApi";
 
-export function useImageUpload(initialImage = "") {
+export function useImageUpload(
+  initialImage = "",
+  { purpose = "PROFILE", signup = false } = {},
+) {
   const [imageUrl, setImageUrl] = useState(initialImage);
   const [previewUrl, setPreviewUrl] = useState("");
   const [fileName, setFileName] = useState("");
   const [isUploading, setIsUploading] = useState(false);
   const [error, setError] = useState("");
+  const [uploadToken, setUploadToken] = useState("");
   const objectUrlRef = useRef("");
   const uploadIdRef = useRef(0);
   const mountedRef = useRef(false);
@@ -30,7 +34,8 @@ export function useImageUpload(initialImage = "") {
     setIsUploading(true);
 
     try {
-      const uploadedUrl = await uploadImageFile(file);
+      const uploaded = await uploadImageFile(file, { purpose, signup });
+      const uploadedUrl = uploaded.imageUrl;
       if (
         !mountedRef.current ||
         uploadId !== uploadIdRef.current
@@ -38,6 +43,7 @@ export function useImageUpload(initialImage = "") {
         return uploadedUrl;
       }
       setImageUrl(uploadedUrl);
+      setUploadToken(uploaded.uploadToken || "");
       return uploadedUrl;
     } catch (uploadError) {
       if (
@@ -68,6 +74,7 @@ export function useImageUpload(initialImage = "") {
     setPreviewUrl("");
     setFileName("");
     setError("");
+    setUploadToken("");
     setIsUploading(false);
   }
 
@@ -87,6 +94,7 @@ export function useImageUpload(initialImage = "") {
     fileName,
     isUploading,
     error,
+    uploadToken,
     selectFile,
     reset,
   };

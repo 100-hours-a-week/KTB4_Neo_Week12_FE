@@ -1,4 +1,4 @@
-import { uploadImageFile } from "../../api/client";
+import { uploadPostImage } from "../../api/uploadApi";
 import PostForm from "./PostForm";
 
 export default function PostEditForm({ post, onSubmit }) {
@@ -12,7 +12,7 @@ export default function PostEditForm({ post, onSubmit }) {
         fileName: "",
         isUploading: false,
         imageError: "",
-        upload: uploadImageFile,
+        upload: uploadPostImage,
       }}
       title="게시글 수정"
       submitLabel="수정하기"

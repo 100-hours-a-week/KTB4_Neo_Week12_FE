@@ -151,16 +151,3 @@ export async function apiRequest(path, options = {}) {
 
   return result?.data ?? result;
 }
-
-export async function uploadImageFile(file) {
-  if (!file) return "";
-
-  const formData = new FormData();
-  formData.append("image", file);
-  const image = await apiRequest("/uploads/images", {
-    method: "POST",
-    body: formData,
-    errorMessage: "이미지 업로드에 실패했습니다.",
-  });
-  return image.imageUrl;
-}

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { uploadImageFile } from "../../api/client";
+import { uploadPostImage } from "../../api/uploadApi";
 import { DRAFT_SAVE_STATUS, useDraftEditor } from "../../hooks/useDraftEditor";
 import ConfirmModal from "../common/ConfirmModal";
 import Toast from "../common/Toast";
@@ -42,7 +42,7 @@ export default function PostCreateForm({ onPublished, onDeleted }) {
       fileName: "",
       isUploading: false,
       imageError: "",
-      upload: uploadImageFile,
+      upload: uploadPostImage,
     }),
     [draft.formValues],
   );
