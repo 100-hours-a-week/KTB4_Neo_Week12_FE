@@ -75,6 +75,7 @@ export function useDraftEditor() {
   const [isExplicitSaving, setIsExplicitSaving] = useState(false);
 
   const snapshotRef = useRef({ ...EMPTY_CONTENT, contentVersion: 0 });
+  const versionedContentRef = useRef(EMPTY_CONTENT);
   const draftIdRef = useRef(null);
   const debounceRef = useRef(null);
   const transientRef = useRef(null);
@@ -136,6 +137,7 @@ export function useDraftEditor() {
     blockedRef.current = false;
     draftIdRef.current = null;
     snapshotRef.current = { ...EMPTY_CONTENT, contentVersion: 0 };
+    versionedContentRef.current = EMPTY_CONTENT;
     retrySnapshotRef.current = null;
     conflictErrorRef.current = null;
     setDraftId(null);
@@ -153,6 +155,7 @@ export function useDraftEditor() {
     const version = Number(draft.contentVersion) || 0;
     draftIdRef.current = draft.draftId;
     snapshotRef.current = { ...content, contentVersion: version };
+    versionedContentRef.current = content;
     blockedRef.current = false;
     retrySnapshotRef.current = null;
     conflictErrorRef.current = null;
@@ -205,17 +208,37 @@ export function useDraftEditor() {
     [],
   );
 
+  const createRequestSnapshot = useCallback(() => {
+    const current = snapshotRef.current;
+    const content = contentOf(current);
+
+    if (
+      current.contentVersion >= 1 &&
+      sameContent(content, versionedContentRef.current)
+    ) {
+      return { ...current };
+    }
+
+    const snapshot = {
+      ...content,
+      contentVersion: Math.max(1, current.contentVersion + 1),
+    };
+    snapshotRef.current = snapshot;
+    versionedContentRef.current = content;
+    return { ...snapshot };
+  }, []);
+
   const runAutosave = useCallback(
     async (forcedSnapshot = null) => {
-      const snapshot = forcedSnapshot || { ...snapshotRef.current };
+      const current = forcedSnapshot || snapshotRef.current;
       if (
         blockedRef.current ||
         uploadingRef.current ||
-        snapshot.contentVersion < 1 ||
-        !isMeaningful(snapshot)
+        !isMeaningful(current)
       ) {
         return null;
       }
+      const snapshot = forcedSnapshot || createRequestSnapshot();
 
       clearDebounce();
       retrySnapshotRef.current = snapshot;
@@ -253,7 +276,13 @@ export function useDraftEditor() {
         }
       }
     },
-    [clearDebounce, ensureDraft, handleRequestError, showTransientStatus],
+    [
+      clearDebounce,
+      createRequestSnapshot,
+      ensureDraft,
+      handleRequestError,
+      showTransientStatus,
+    ],
   );
 
   const scheduleAutosave = useCallback(() => {
@@ -261,8 +290,10 @@ export function useDraftEditor() {
     if (
       blockedRef.current ||
       uploadingRef.current ||
-      !isMeaningful(snapshotRef.current)
+      !isMeaningful(snapshotRef.current) ||
+      sameContent(snapshotRef.current, versionedContentRef.current)
     ) {
+      setStatus(DRAFT_SAVE_STATUS.IDLE);
       return;
     }
     setStatus(DRAFT_SAVE_STATUS.WAITING);
@@ -276,11 +307,10 @@ export function useDraftEditor() {
     (nextContent) => {
       const content = contentOf(nextContent);
       if (sameContent(snapshotRef.current, content)) return;
-      const nextVersion = Math.max(
-        1,
-        snapshotRef.current.contentVersion + 1,
-      );
-      snapshotRef.current = { ...content, contentVersion: nextVersion };
+      snapshotRef.current = {
+        ...content,
+        contentVersion: snapshotRef.current.contentVersion,
+      };
       retrySnapshotRef.current = null;
       setFormValues(content);
       setError(null);
@@ -302,8 +332,8 @@ export function useDraftEditor() {
 
   const saveNow = useCallback(async () => {
     if (isExplicitSaving || isPublishing || isDeleting) return null;
-    const snapshot = { ...snapshotRef.current };
-    if (!isMeaningful(snapshot) || uploadingRef.current) return null;
+    if (!isMeaningful(snapshotRef.current) || uploadingRef.current) return null;
+    const snapshot = createRequestSnapshot();
     clearDebounce();
     setIsExplicitSaving(true);
     setError(null);
@@ -338,6 +368,7 @@ export function useDraftEditor() {
     }
   }, [
     clearDebounce,
+    createRequestSnapshot,
     ensureDraft,
     handleRequestError,
     isDeleting,
@@ -349,7 +380,8 @@ export function useDraftEditor() {
 
   const publish = useCallback(async () => {
     if (isPublishing || isDeleting || uploadingRef.current) return null;
-    const snapshot = { ...snapshotRef.current };
+    if (!isMeaningful(snapshotRef.current)) return null;
+    const snapshot = createRequestSnapshot();
     clearDebounce();
     setIsPublishing(true);
     setError(null);
@@ -375,6 +407,7 @@ export function useDraftEditor() {
     }
   }, [
     clearDebounce,
+    createRequestSnapshot,
     ensureDraft,
     handleRequestError,
     isDeleting,
